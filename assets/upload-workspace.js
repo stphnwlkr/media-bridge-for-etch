@@ -47,6 +47,32 @@
 		}
 	}
 
+	function encodeUpload( workerUrl, file, signal ) {
+		return new Promise( ( resolve, reject ) => {
+			const worker = new Worker( workerUrl, { type: 'module' } );
+			const finish = ( error, blob ) => {
+				window.clearTimeout( timeout );
+				signal.removeEventListener( 'abort', cancel );
+				worker.terminate();
+				if ( error ) reject( error );
+				else resolve( blob );
+			};
+			const cancel = () => finish( new Error( 'Encoding cancelled' ) );
+			const timeout = window.setTimeout( cancel, 30000 );
+			signal.addEventListener( 'abort', cancel, { once: true } );
+			worker.onmessage = ( { data } ) => {
+				finish( data.error || data.blob?.type !== 'image/webp' || ! data.blob.size ? new Error( 'Encoding failed' ) : null, data.blob );
+			};
+			worker.onerror = cancel;
+			worker.onmessageerror = cancel;
+			try {
+				worker.postMessage( { id: 1, blob: file, format: 'webp', quality: 82, upload: true } );
+			} catch ( error ) {
+				finish( error );
+			}
+		} );
+	}
+
 	function renderUploadWorkspace( frame, config, request ) {
 		const $content = frame.$el?.find( '.media-frame-content' );
 		const $uploader = $content?.find( '.uploader-inline' ).first();
@@ -54,6 +80,11 @@
 			return;
 		}
 		const cimoAvailable = Boolean( config.cimoAvailable && window.cimoSettings );
+		const canOptimize = config.uploadEncoder && ! config.cimoAvailable && ! frame.uplinkMbeReplaceUpload
+			&& typeof Worker === 'function' && typeof OffscreenCanvas === 'function';
+		const optimization = new AbortController();
+		const optimizedSources = new WeakMap();
+		const optimizationStatus = new WeakMap();
 
 		restoreCimoOptimization( frame );
 		const state = {
@@ -63,6 +94,7 @@
 			previewUrls: new Map(),
 			keepOriginals: false,
 			uploading: false,
+			optimizing: false,
 			uploadModels: new Map(),
 			batchFiles: [],
 			successfulIds: new Set(),
@@ -187,6 +219,63 @@
 
 		const canRename = () => ! frame.uplinkMbeCanRename || frame.uplinkMbeCanRename();
 		frame.$el.on( 'change.uplinkMbeRename', 'input[name="mode"]', () => renderFiles() );
+		function swapQueuedFile( file, replacement ) {
+			const index = state.files.indexOf( file );
+			state.files[ index ] = replacement;
+			state.selectedFile = replacement;
+			state.fileNames.set( replacement, state.fileNames.get( file ) );
+			state.fileErrors.delete( fileKey( file ) );
+			state.batchSummary = '';
+			if ( state.previewUrls.has( file ) ) {
+				URL.revokeObjectURL( state.previewUrls.get( file ) );
+				state.previewUrls.delete( file );
+			}
+		}
+
+		function addOptimizationControl( file, $details ) {
+			const source = optimizedSources.get( file );
+			if ( ! canOptimize || ( ! source && ! [ 'image/jpeg', 'image/png' ].includes( file.type ) ) ) return;
+			const selector = '.uplink-mbe-upload-optimize';
+			const focusControl = () => $list.find( `.uplink-mbe-upload-file:not([hidden]) ${ selector }` ).trigger( 'focus' );
+			const $button = $( '<button type="button" class="button uplink-mbe-upload-optimize" />' )
+				.text( source ? config.strings.undoUploadOptimization : config.strings.optimizeUpload );
+			const $notice = $( '<small role="status" />' ).text( optimizationStatus.get( file ) || config.strings.uploadOptimizationHelp );
+			$details.append( $( '<div />' ).append( $button, ' ', $notice ) );
+			$button.on( 'click', async () => {
+				if ( state.uploading || state.optimizing ) return;
+				if ( source ) {
+					swapQueuedFile( file, source );
+					renderFiles();
+					focusControl();
+					return;
+				}
+				state.optimizing = true;
+				$workspace.attr( 'aria-busy', 'true' ).find( 'input, select, button' ).prop( 'disabled', true );
+				$notice.text( config.strings.optimizingUpload );
+				try {
+					const blob = await encodeUpload( config.uploadEncoder, file, optimization.signal );
+					if ( optimization.signal.aborted ) return;
+					if ( blob.size >= file.size ) {
+						optimizationStatus.set( file, config.strings.uploadOptimizationNoSavings );
+						return;
+					}
+					const basename = file.name.replace( /\.[^.]+$/, '' );
+					const replacement = new File( [ blob ], `${ basename }.webp`, { type: blob.type, lastModified: file.lastModified } );
+					optimizedSources.set( replacement, file );
+					optimizationStatus.set( replacement, config.strings.optimizedUpload );
+					swapQueuedFile( file, replacement );
+				} catch ( error ) {
+					optimizationStatus.set( file, config.strings.uploadOptimizationFailed );
+				} finally {
+					if ( ! optimization.signal.aborted ) {
+						state.optimizing = false;
+						restoreUploadControls();
+						focusControl();
+					}
+				}
+			} );
+		}
+
 		function renderFiles() {
 			$list.empty();
 			if ( ! state.files.includes( state.selectedFile ) ) state.selectedFile = state.files[0] || null;
@@ -261,6 +350,7 @@
 						$( '<small />' ).text( config.strings.renameUploadHelp )
 					)
 				);
+				addOptimizationControl( file, $item.find( '.uplink-mbe-upload-file-details' ) );
 				$item.find( '.uplink-mbe-upload-remove' ).on( 'click', () => {
 					state.fileErrors.delete( fileKey( file ) );
 					state.files.splice( index, 1 );
@@ -290,7 +380,7 @@
 		}
 
 		function stageFiles( files ) {
-			if ( state.uploading ) return;
+			if ( state.uploading || state.optimizing ) return;
 			if ( frame.uplinkMbeReplaceUpload && files?.length > 1 ) {
 				$input.val( '' );
 				window.uplinkMbeToast( config.strings.chooseOneFile, 'error' );
@@ -298,7 +388,10 @@
 			}
 			if ( frame.uplinkMbeReplaceUpload ) state.files = [];
 			Array.from( files || [] ).forEach( ( file ) => {
-				const duplicate = state.files.some( ( queued ) => queued.name === file.name && queued.size === file.size && queued.lastModified === file.lastModified );
+				const duplicate = state.files.some( ( queued ) => {
+					const original = optimizedSources.get( queued ) || queued;
+					return original.name === file.name && original.size === file.size && original.lastModified === file.lastModified;
+				} );
 				if ( ! duplicate ) state.files.push( file );
 			} );
 			$input.val( '' );
@@ -482,6 +575,7 @@
 		};
 
 		frame.once( 'close', () => {
+			optimization.abort();
 			frame.$el.off( 'change.uplinkMbeRename' );
 			state.previewUrls.forEach( url => URL.revokeObjectURL( url ) );
 			state.previewUrls.clear();
@@ -493,6 +587,7 @@
 		} );
 
 		$upload.on( 'click', async function () {
+			if ( state.uploading || state.optimizing ) return;
 			const invalidIndex = $list.find( '.uplink-mbe-upload-filename' ).toArray().findIndex( input => ! input.validity.valid );
 			if ( invalidIndex >= 0 ) {
 				state.selectedFile = state.files[ invalidIndex ];

@@ -2,9 +2,9 @@
 Contributors: stphnwlkr
 Tags: etch, media, folders, wicked folders, happyfiles
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 2.8.2
+Stable tag: 2.9.0
 License: GPL-3.0-or-later
 
 Manage Etch Collections directly in WordPress, with optional Wicked Folders or HappyFiles synchronization.
@@ -284,6 +284,10 @@ Insert Collection Slider and select a collection. Choose one image for a single-
 Example: [etch_collection_gallery collection="123" layout="slider" slides="4" carousel_tablet="2" carousel_mobile="1" nav_position="bottom" nav_alignment="end" nav_shape="pill" nav_content="icon"]
 
 == Changelog ==
+
+= 2.9.0 =
+* Tested with WordPress 7.2.
+* Add an optional WebP optimizer for JPEG and PNG files in the enhanced upload queue when Cimo is unavailable. Preview the smaller file or switch back to the original before uploading.
 
 = 2.8.2 =
 * Fixes an issue where clicking a Ramka Gallery thumbnail in Gutenberg could open the image inside the editing frame and trigger an editor error. Thumbnails now select the gallery block in the editor.

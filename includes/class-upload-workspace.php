@@ -66,6 +66,7 @@ final class Upload_Workspace {
 		wp_enqueue_script( 'uplink-mbe-upload-workspace', UPLINK_MBE_URL . 'assets/upload-workspace.js', array( 'jquery' ), UPLINK_MBE_ASSET_VERSION, true );
 		wp_localize_script( 'uplink-mbe-upload-workspace', 'uplinkMbeUploadConfig', array(
 			'cimoAvailable' => defined( 'CIMO_FILE' ),
+			'uploadEncoder' => isset( get_allowed_mime_types()['webp'] ) ? add_query_arg( 'ver', UPLINK_MBE_ASSET_VERSION, UPLINK_MBE_URL . 'assets/image-encode-worker.js' ) : '',
 			'maxUploadBytes' => wp_max_upload_size(),
 			'maxUploadSize' => size_format( wp_max_upload_size() ),
 			'strings' => array(
@@ -94,6 +95,13 @@ final class Upload_Workspace {
 				/* translators: %s: File name. */
 				'removeFile' => __( 'Remove %s', 'media-bridge-for-etch' ),
 				'renameUploadHelp' => __( 'You can rename optimized files too. The extension matches the file format.', 'media-bridge-for-etch' ),
+				'optimizeUpload' => __( 'Optimize as WebP', 'media-bridge-for-etch' ),
+				'optimizingUpload' => __( 'Optimizing…', 'media-bridge-for-etch' ),
+				'undoUploadOptimization' => __( 'Use original', 'media-bridge-for-etch' ),
+				'optimizedUpload' => __( 'Optimized as WebP', 'media-bridge-for-etch' ),
+				'uploadOptimizationNoSavings' => __( 'WebP was not smaller. Original kept.', 'media-bridge-for-etch' ),
+				'uploadOptimizationFailed' => __( 'Could not optimize this image. Original kept.', 'media-bridge-for-etch' ),
+				'uploadOptimizationHelp' => __( 'WebP keeps the image dimensions and removes embedded metadata.', 'media-bridge-for-etch' ),
 				/* translators: %d: Number of failed uploads. */
 				'retryFiles' => __( 'Retry %d', 'media-bridge-for-etch' ),
 				'topLevel' => __( 'Top level', 'media-bridge-for-etch' ),

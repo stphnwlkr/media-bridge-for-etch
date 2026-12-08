@@ -14,10 +14,15 @@ function animated(buffer,mime) {
  return mime==='image/avif'&&new TextDecoder('latin1').decode(buffer.slice(0,64)).includes('avis');
 }
 self.onmessage=async({data})=>{
- const {id,blob,format,quality,preview,width,height}=data;
+ const {id,blob,format,quality,preview,upload}=data;
+ let {width,height}=data;
  try{
   if(animated(await blob.arrayBuffer(),blob.type))throw new Error('Animated images are left unchanged to preserve their frames.');
-  const image=await createImageBitmap(blob,{imageOrientation:'none'});
+  const image=await createImageBitmap(blob,{imageOrientation:upload?'from-image':'none'});
+  if(upload){
+   width=image.width;height=image.height;
+   if(width*height>25000000){image.close();throw new Error('Image exceeds the upload optimizer pixel limit.');}
+  }
   if(image.width!==width||image.height!==height){image.close();throw new Error('Decoded image dimensions differ from the original.');}
   const canvas=new OffscreenCanvas(width,height),ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);image.close();
   const pixels=ctx.getImageData(0,0,width,height);
