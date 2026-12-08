@@ -2,6 +2,57 @@
 	'use strict';
 	const cimoBypassFrames = new WeakMap();
 	const uploadWorkspaceFrames = new WeakMap();
+	const jpegChecks = new WeakMap();
+	const cimoCandidates = new WeakSet();
+	const webpPixelLimit = 25000000;
+	// Avoid asking Cimo to decode a JPEG that needs more than 4 GiB for one RGBA buffer.
+	const cimoPixelLimit = Math.floor( 0xFFFFFFFF / 4 );
+
+	function jpegPixels( file ) {
+		if ( file.type !== 'image/jpeg' ) return Promise.resolve( 0 );
+		if ( ! jpegChecks.has( file ) ) {
+			const pixels = file.slice( 0, 1024 * 1024 ).arrayBuffer().then( buffer => {
+				const view = new DataView( buffer );
+				if ( view.byteLength < 4 || view.getUint16( 0 ) !== 0xFFD8 ) return 0;
+				for ( let offset = 2; offset + 4 <= view.byteLength; ) {
+					if ( view.getUint8( offset++ ) !== 0xFF ) break;
+					while ( offset < view.byteLength && view.getUint8( offset ) === 0xFF ) offset++;
+					if ( offset + 3 > view.byteLength ) break;
+					const marker = view.getUint8( offset++ );
+					if ( marker === 0xDA || marker === 0xD9 ) break;
+					const length = view.getUint16( offset );
+					if ( length < 2 || offset + length > view.byteLength ) break;
+					if ( marker >= 0xC0 && marker <= 0xCF && ! [ 0xC4, 0xC8, 0xCC ].includes( marker ) && length >= 8 ) {
+						return view.getUint16( offset + 3 ) * view.getUint16( offset + 5 );
+					}
+					offset += length;
+				}
+				return 0;
+			} ).catch( () => 0 );
+			jpegChecks.set( file, pixels );
+		}
+		return jpegChecks.get( file );
+	}
+
+	const trackCimoFiles = event => {
+		if ( ! event.target.closest?.( '.uplink-mbe-upload-workspace' ) ) return;
+		for ( const file of event.dataTransfer?.files || event.target.files || [] ) cimoCandidates.add( file );
+	};
+	if ( wp?.hooks?.addFilter ) {
+		document.addEventListener( 'change', trackCimoFiles, true );
+		document.addEventListener( 'drop', trackCimoFiles, true );
+		wp.hooks.addFilter( 'cimo.convertImage.prepare', 'uplink-mbe/large-jpeg', async file => {
+			if ( file && cimoCandidates.has( file ) && await jpegPixels( file ) > cimoPixelLimit ) {
+				throw new Error( 'Uplink skipped Cimo optimization because the JPEG is too large to decode.' );
+			}
+			return file;
+		} );
+	}
+
+	function formatMegapixels( pixels ) {
+		return ( pixels / 1000000 ).toLocaleString( undefined, { maximumFractionDigits: 1 } );
+	}
+
 	function formatBytes( bytes ) {
 		const value = Number( bytes ) || 0;
 		if ( value < 1024 ) return `${ value } B`;
@@ -73,6 +124,90 @@
 		} );
 	}
 
+	function destinationOption( destination ) {
+		return $( '<option />' ).val( destination.id ).text( `${ '\u00a0'.repeat( Number( destination.depth ) * 3 ) }${ destination.name }` );
+	}
+
+	function createCollectionForm( config, request, getParent, onCreated ) {
+		const $newCollection = $( '<button type="button" class="uplink-mbe-upload-new-collection" aria-expanded="false" />' ).text( config.strings.newCollection );
+		const $collectionName = $( '<input type="text" required class="uplink-mbe-upload-collection-name" />' ).attr( 'placeholder', config.strings.collectionName );
+		const $collectionParent = $( '<select class="uplink-mbe-upload-collection-parent" />' ).append(
+			$( '<option />' ).val( 0 ).text( config.strings.topLevel )
+		);
+		const $collectionStatus = $( '<p class="uplink-mbe-upload-collection-status" aria-live="polite" />' );
+		const $collectionForm = $( '<form class="uplink-mbe-upload-collection-form" hidden />' ).append(
+			$( '<label />' ).append( $( '<span />' ).text( config.strings.collectionName ), $collectionName ),
+			$( '<label />' ).append( $( '<span />' ).text( config.strings.parentCollection ), $collectionParent ),
+			$( '<div class="uplink-mbe-upload-collection-actions" />' ).append(
+				$( '<button type="button" class="button uplink-mbe-upload-collection-cancel" />' ).text( config.strings.cancelUpload ),
+				$( '<button type="submit" class="button button-primary" />' ).text( config.strings.createCollection )
+			),
+			$collectionStatus
+		);
+
+		const $submit = $collectionForm.find( '[type="submit"]' );
+		const destinations = config.uploadDestinations ||= [];
+		const close = () => {
+			$collectionForm.prop( 'hidden', true );
+			$newCollection.attr( 'aria-expanded', 'false' ).trigger( 'focus' );
+		};
+
+		$newCollection.on( 'click', () => {
+			if ( ! $collectionForm.prop( 'hidden' ) ) {
+				close();
+				return;
+			}
+			$collectionParent.empty().append( $( '<option />' ).val( 0 ).text( config.strings.topLevel ) );
+			for ( const destination of destinations ) {
+				if ( Number( destination.depth ) < Number( config.maxCollectionDepth || 2 ) - 1 ) {
+					$collectionParent.append( destinationOption( destination ) );
+				}
+			}
+			$collectionParent.val( String( getParent() || 0 ) );
+			if ( $collectionParent.val() === null ) $collectionParent.val( '0' );
+			$collectionStatus.text( '' );
+			$collectionForm.prop( 'hidden', false );
+			$newCollection.attr( 'aria-expanded', 'true' );
+			$collectionName.trigger( 'focus' );
+		} );
+
+		$collectionForm.find( '.uplink-mbe-upload-collection-cancel' ).on( 'click', close );
+		$collectionForm.on( 'submit', async ( event ) => {
+			event.preventDefault();
+			if ( $submit.prop( 'disabled' ) ) return;
+			const name = $collectionName.val().trim();
+			if ( ! name ) {
+				$collectionName.trigger( 'focus' );
+				return;
+			}
+			$submit.prop( 'disabled', true );
+			$collectionStatus.text( '' );
+			try {
+				const parentId = Number( $collectionParent.val() ) || 0;
+				const result = await request( 'uplink_mbe_save_collection', { term_id: 0, name, parent: parentId } );
+				const parent = destinations.find( ( destination ) => Number( destination.id ) === parentId );
+				const created = { id: Number( result.term_id ), name: result.name ?? name, parent: parentId, depth: parent ? Number( parent.depth ) + 1 : 0 };
+				destinations.push( created );
+				const gallery = window.uplinkMbeGalleryBlock;
+				if ( Array.isArray( gallery?.collections ) ) {
+					gallery.collections = [ ...gallery.collections, created ];
+					document.dispatchEvent( new Event( 'uplink-mbe-collection-created' ) );
+				}
+				onCreated( created );
+				$collectionName.val( '' );
+				if ( ! $collectionForm.prop( 'hidden' ) ) close();
+				window.uplinkMbeToast( config.strings.collectionCreated );
+			} catch ( error ) {
+				$collectionStatus.text( error.message );
+				window.uplinkMbeToast( error.message, 'error' );
+			} finally {
+				$submit.prop( 'disabled', false );
+			}
+		} );
+
+		return { button: $newCollection, form: $collectionForm };
+	}
+
 	function renderUploadWorkspace( frame, config, request ) {
 		const $content = frame.$el?.find( '.media-frame-content' );
 		const $uploader = $content?.find( '.uploader-inline' ).first();
@@ -92,6 +227,7 @@
 			selectedFile: null,
 			fileNames: new WeakMap(),
 			previewUrls: new Map(),
+			jpegPixels: new WeakMap(),
 			keepOriginals: false,
 			uploading: false,
 			optimizing: false,
@@ -120,32 +256,9 @@
 		} );
 		const initialDestination = Number( frame.uplinkMbeUploadDestinationId ?? frame.uplinkMbeCollectionId ) || 0;
 		$destination.val( String( initialDestination ) );
-		const $newCollection = $( '<button type="button" class="uplink-mbe-upload-new-collection" aria-expanded="false" />' ).text( config.strings.newCollection );
-		const $collectionName = $( '<input type="text" class="uplink-mbe-upload-collection-name" />' ).attr( 'placeholder', config.strings.collectionName );
-		const $collectionParent = $( '<select class="uplink-mbe-upload-collection-parent" />' ).append(
-			$( '<option />' ).val( 0 ).text( config.strings.topLevel )
-		);
-		( config.uploadDestinations || [] ).forEach( ( destination ) => {
-			if ( Number( destination.depth ) >= Number( config.maxCollectionDepth || 2 ) - 1 ) {
-				return;
-			}
-			$collectionParent.append(
-				$( '<option />' )
-					.val( destination.id )
-					.text( `${ '\u00a0'.repeat( Number( destination.depth ) * 3 ) }${ destination.name }` )
-			);
+		const collection = config.canManageCollections && createCollectionForm( config, request, () => $destination.val(), ( created ) => {
+			$destination.append( destinationOption( created ) ).val( String( created.id ) ).trigger( 'change' );
 		} );
-		$collectionParent.val( String( initialDestination ) );
-		const $collectionStatus = $( '<p class="uplink-mbe-upload-collection-status" aria-live="polite" />' );
-		const $collectionForm = $( '<form class="uplink-mbe-upload-collection-form" hidden />' ).append(
-			$( '<label />' ).append( $( '<span />' ).text( config.strings.collectionName ), $collectionName ),
-			$( '<label />' ).append( $( '<span />' ).text( config.strings.parentCollection ), $collectionParent ),
-			$( '<div class="uplink-mbe-upload-collection-actions" />' ).append(
-				$( '<button type="button" class="button uplink-mbe-upload-collection-cancel" />' ).text( config.strings.cancelUpload ),
-				$( '<button type="submit" class="button button-primary" />' ).text( config.strings.createCollection )
-			),
-			$collectionStatus
-		);
 
 		const $list = $( '<div class="uplink-mbe-upload-list" />' );
 		const $summary = $( '<p class="uplink-mbe-upload-summary" aria-live="polite" />' );
@@ -192,10 +305,10 @@
 			$( '<div class="uplink-mbe-upload-body" />' ).append(
 				$( '<div class="uplink-mbe-upload-destination-heading" />' ).append(
 					$( '<label />' ).attr( 'for', `${ inputId }-destination` ).text( config.strings.destination ),
-					config.canManageCollections ? $newCollection : null
+					collection ? collection.button : null
 				),
 				$( '<div class="uplink-mbe-upload-destination-control" />' ).append( $( '<span class="uplink-mbe-upload-folder-icon" />' ).html( folderIcon ), $destination.attr( 'id', `${ inputId }-destination` ) ),
-				config.canManageCollections ? $collectionForm : null,
+				collection ? collection.form : null,
 				$dropzone,
 				$( '<div class="uplink-mbe-upload-queue-heading" />' ).append( $summary, $clear ),
 				$list
@@ -293,6 +406,9 @@
 			state.files.forEach( ( file, index ) => {
 				const invalid = Number( file.size ) > Number( config.maxUploadBytes );
 				const uploadError = state.fileErrors.get( fileKey( file ) ) || '';
+				const pixels = state.jpegPixels.get( file );
+				const oversized = pixels > webpPixelLimit;
+				const cimoSkipped = cimoAvailable && ! state.keepOriginals && pixels > cimoPixelLimit;
 				if ( invalid ) invalidCount += 1;
 				else {
 					readyCount += 1;
@@ -314,7 +430,13 @@
 						)
 					);
 				}
-				if ( file.type.startsWith( 'image/' ) ) {
+				if ( oversized ) {
+					const warning = cimoSkipped ? config.strings.cimoImageTooLarge
+						: canOptimize ? config.strings.webpImageTooLarge : config.strings.imagePreviewTooLarge;
+					$item.find( '.uplink-mbe-upload-file-details' ).append( $( '<small role="status" />' )
+						.text( formatString( warning, [ formatMegapixels( pixels ), formatMegapixels( cimoPixelLimit ) ] ) ) );
+				}
+				if ( ! oversized && file.type.startsWith( 'image/' ) ) {
 					if ( ! state.previewUrls.has( file ) ) state.previewUrls.set( file, URL.createObjectURL( file ) );
 					const $preview = $( '<img class="uplink-mbe-upload-preview" />' ).attr( { src: state.previewUrls.get( file ), alt: file.name } );
 					$preview.on( 'error', () => { $preview.remove(); $item.removeClass( 'has-image-preview' ); } );
@@ -350,7 +472,7 @@
 						$( '<small />' ).text( config.strings.renameUploadHelp )
 					)
 				);
-				addOptimizationControl( file, $item.find( '.uplink-mbe-upload-file-details' ) );
+				if ( ! oversized ) addOptimizationControl( file, $item.find( '.uplink-mbe-upload-file-details' ) );
 				$item.find( '.uplink-mbe-upload-remove' ).on( 'click', () => {
 					state.fileErrors.delete( fileKey( file ) );
 					state.files.splice( index, 1 );
@@ -379,24 +501,85 @@
 			}
 		}
 
-		function stageFiles( files ) {
-			if ( state.uploading || state.optimizing ) return;
-			if ( frame.uplinkMbeReplaceUpload && files?.length > 1 ) {
-				$input.val( '' );
+		function prepareWithCimo( files ) {
+			return new Promise( ( resolve, reject ) => {
+				const signal = optimization.signal;
+				const finish = ( callback, result ) => {
+					window.clearTimeout( timeout );
+					signal.removeEventListener( 'abort', abort );
+					callback( result );
+				};
+				const abort = () => finish( reject, new Error() );
+				const timeout = window.setTimeout( abort, 45000 );
+				signal.addEventListener( 'abort', abort, { once: true } );
+				Promise.resolve().then( () => window.cimo.optimizeFiles( files, { showProgress: false } ) )
+					.then( result => finish( resolve, result ), error => finish( reject, error ) );
+			} );
+		}
+
+		async function stageFiles( files, useCimo = false ) {
+			if ( state.uploading || state.optimizing || ! files?.length ) return;
+			let staged = Array.from( files );
+			$input.val( '' );
+			if ( frame.uplinkMbeReplaceUpload && files.length > 1 ) {
 				window.uplinkMbeToast( config.strings.chooseOneFile, 'error' );
 				return;
 			}
-			if ( frame.uplinkMbeReplaceUpload ) state.files = [];
-			Array.from( files || [] ).forEach( ( file ) => {
-				const duplicate = state.files.some( ( queued ) => {
-					const original = optimizedSources.get( queued ) || queued;
-					return original.name === file.name && original.size === file.size && original.lastModified === file.lastModified;
+			state.optimizing = true;
+			$workspace.find( 'input, select, button' ).not( $cancel ).prop( 'disabled', true );
+			let notice = '';
+			try {
+				const pixels = await Promise.all( staged.map( jpegPixels ) );
+				if ( optimization.signal.aborted ) return;
+				if ( useCimo && ! window.cimoSettings?.disableOptimization ) {
+					const eligible = staged.filter( ( file, index ) => file.type.startsWith( 'image/' ) && pixels[index] <= cimoPixelLimit );
+					if ( eligible.length ) {
+						$progress.prop( 'hidden', false );
+						$progressText.text( config.strings.preparingCimoUpload );
+						$progress.find( '[role="progressbar"]' ).removeAttr( 'aria-valuenow' );
+						try {
+							const results = await prepareWithCimo( eligible );
+							const optimized = new Map( eligible.map( ( file, index ) => [ file, results[index]?.file || file ] ) );
+							staged = staged.map( file => optimized.get( file ) || file );
+						} catch ( error ) {
+							notice = config.strings.cimoPreparationFailed;
+						}
+					}
+				}
+				if ( optimization.signal.aborted ) return;
+				await Promise.all( staged.map( async file => state.jpegPixels.set( file, await jpegPixels( file ) ) ) );
+				if ( optimization.signal.aborted ) return;
+				if ( frame.uplinkMbeReplaceUpload ) state.files = [];
+				staged.forEach( file => {
+					const duplicate = state.files.some( queued => {
+						const original = optimizedSources.get( queued ) || queued;
+						return original.name === file.name && original.size === file.size && original.lastModified === file.lastModified;
+					} );
+					if ( ! duplicate ) state.files.push( file );
 				} );
-				if ( ! duplicate ) state.files.push( file );
-			} );
-			$input.val( '' );
-			renderFiles();
+				state.batchSummary = notice;
+			} finally {
+				if ( ! optimization.signal.aborted ) {
+					state.optimizing = false;
+					$progress.prop( 'hidden', true );
+					restoreUploadControls();
+				}
+			}
 		}
+
+		function stageCimoEvent( event ) {
+			if ( ! cimoAvailable || typeof window.cimo?.optimizeFiles !== 'function' ) return;
+			const files = event.type === 'change' && event.target === $input[0] ? event.target.files
+				: event.type === 'drop' && $dropzone[0].contains( event.target ) ? event.dataTransfer?.files : null;
+			if ( ! files?.length ) return;
+			event.preventDefault();
+			$dropzone.removeClass( 'is-dragging' );
+			event.stopImmediatePropagation();
+			stageFiles( files, true );
+		}
+
+		document.addEventListener( 'change', stageCimoEvent, { capture: true, signal: optimization.signal } );
+		document.addEventListener( 'drop', stageCimoEvent, { capture: true, signal: optimization.signal } );
 
 		$input.on( 'change', function () {
 			stageFiles( this.files );
@@ -416,52 +599,6 @@
 		} );
 		$destination.on( 'change', function () {
 			frame.uplinkMbeUploadDestinationId = Number( this.value ) || 0;
-		} );
-		$newCollection.on( 'click', function () {
-			const open = $collectionForm.prop( 'hidden' );
-			$collectionForm.prop( 'hidden', ! open );
-			$newCollection.attr( 'aria-expanded', String( open ) );
-			$collectionStatus.text( '' );
-			if ( open ) {
-				$collectionParent.val( $destination.val() );
-				window.requestAnimationFrame( () => $collectionName.trigger( 'focus' ) );
-			}
-		} );
-		$collectionForm.find( '.uplink-mbe-upload-collection-cancel' ).on( 'click', function () {
-			$collectionForm.prop( 'hidden', true );
-			$newCollection.attr( 'aria-expanded', 'false' ).trigger( 'focus' );
-		} );
-		$collectionForm.on( 'submit', async function ( event ) {
-			event.preventDefault();
-			const name = $collectionName.val().trim();
-			if ( ! name ) {
-				$collectionName.trigger( 'focus' );
-				return;
-			}
-			const $submit = $collectionForm.find( '[type="submit"]' ).prop( 'disabled', true );
-			$collectionStatus.text( '' );
-			try {
-				const parentId = Number( $collectionParent.val() ) || 0;
-				const result = await request( 'uplink_mbe_save_collection', { term_id: 0, name, parent: parentId } );
-				const parent = ( config.uploadDestinations || [] ).find( ( destination ) => Number( destination.id ) === parentId );
-				const created = { id: Number( result.term_id ), name, depth: parent ? Number( parent.depth ) + 1 : 0 };
-				config.uploadDestinations.push( created );
-				const optionText = `${ '\u00a0'.repeat( created.depth * 3 ) }${ created.name }`;
-				$destination.append( $( '<option />' ).val( created.id ).text( optionText ) ).val( String( created.id ) ).trigger( 'change' );
-				if ( created.depth < Number( config.maxCollectionDepth || 2 ) - 1 ) {
-					$collectionParent.append( $( '<option />' ).val( created.id ).text( optionText ) );
-				}
-				$collectionName.val( '' );
-				window.uplinkMbeToast( config.strings.collectionCreated );
-				window.setTimeout( () => {
-					$collectionForm.prop( 'hidden', true );
-					$newCollection.attr( 'aria-expanded', 'false' ).trigger( 'focus' );
-				}, 700 );
-			} catch ( error ) {
-				window.uplinkMbeToast( error.message, 'error' );
-			} finally {
-				$submit.prop( 'disabled', false );
-			}
 		} );
 		$helpButton.on( 'click', function ( event ) {
 			event.stopPropagation();
@@ -493,7 +630,15 @@
 			state.batchSummary = '';
 			renderFiles();
 		} );
-		$workspace.find( '.uplink-mbe-upload-cancel' ).on( 'click', () => frame.close() );
+		const $cancel = $workspace.find( '.uplink-mbe-upload-cancel' );
+		let idleTimer;
+		$cancel.on( 'click', () => {
+			if ( uploadPending() ) {
+				state.uploading = false;
+				if ( frame.uplinkMbeManagerUpload ) frame.uplinkMbeManagerUploadState = 'closed';
+			}
+			frame.close();
+		} );
 
 		const uploadPending = () => state.uploading && ! state.batchFinished;
 		frame.uplinkMbeUploadPending = uploadPending;
@@ -514,6 +659,10 @@
 		}
 
 		function updateUploadProgress() {
+			window.clearTimeout( idleTimer );
+			if ( uploadPending() ) {
+				idleTimer = window.setTimeout( () => $progressText.text( config.strings.uploadWaiting ), 30000 );
+			}
 			const total = Number( frame.uplinkMbeStagedUploadCount ) || state.uploadModels.size;
 			const complete = state.successfulIds.size + state.failures.size;
 			let progress = complete * 100;
@@ -531,7 +680,9 @@
 		}
 
 		function restoreUploadControls() {
+			window.clearTimeout( idleTimer );
 			state.uploading = false;
+			$cancel.text( config.strings.cancelUpload );
 			$workspace.removeAttr( 'aria-busy' ).removeClass( 'is-uploading' );
 			$workspace.find( 'input, select, button' ).prop( 'disabled', false );
 			renderFiles();
@@ -601,6 +752,9 @@
 
 		frame.once( 'close', () => {
 			optimization.abort();
+			window.clearTimeout( idleTimer );
+			$workspace.remove();
+			$nativeChildren.removeAttr( 'hidden' );
 			delete frame.uplinkMbeUploadPending;
 			if ( modal ) {
 				modal.close = closeModal;
@@ -660,13 +814,21 @@
 			frame.uplinkMbeCompletedUploadIds = [];
 			$workspace.attr( 'aria-busy', 'true' ).addClass( 'is-uploading' );
 			$workspace.find( 'input, select, button' ).prop( 'disabled', true );
+			$cancel.prop( 'disabled', false ).text( config.strings.continueUpload );
 			$upload.text( config.strings.uploading );
 			$progress.prop( 'hidden', false );
-			$progressText.text( formatString( config.strings.uploadingFiles, [ 0, files.length ] ) );
-			uploader.addFile( files );
+			updateUploadProgress();
+			try {
+				uploader.addFile( files );
+			} catch ( error ) {
+				$progress.prop( 'hidden', true );
+				state.batchSummary = config.strings.uploadFailed;
+				restoreUploadControls();
+			}
 		} );
 
-		$uploader.children().attr( 'hidden', true );
+		const $nativeChildren = $uploader.children( ':not([hidden])' );
+		$nativeChildren.attr( 'hidden', true );
 		$uploader.append( $workspace );
 		if ( frame.uplinkMbeReplaceUpload ) {
 			$workspace.find( '.uplink-mbe-upload-destination-heading, .uplink-mbe-upload-destination-control, .uplink-mbe-upload-collection-form' ).remove();
@@ -680,5 +842,5 @@
 		window.requestAnimationFrame( () => frame.uploader?.refresh?.() );
 	}
 
-	window.uplinkMbeUploadWorkspace = { render: renderUploadWorkspace, restore: restoreCimoOptimization };
+	window.uplinkMbeUploadWorkspace = { render: renderUploadWorkspace, restore: restoreCimoOptimization, createCollectionForm };
 }( jQuery, window.wp ) );

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.2
+- Retested upload, insert, and featured-image optimization on WordPress 7.2.
+- Skip oversized JPEGs before Cimo decoding and explain Uplink’s megapixel cutoff.
+- Optimize eligible WordPress image sizes during insertion while preserving originals above the 40-megapixel limit.
+- Keep the standalone Media Library and omit the experimental block-editor Media Manager.
+
 ## 2.9.1
 - Keep the upload window open until queued files finish processing. Uploaded images become selectable after the batch completes.
 - Optimize existing images from the enhanced media picker before inserting them or setting a featured image.

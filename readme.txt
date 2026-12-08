@@ -4,7 +4,7 @@ Tags: etch, media, folders, wicked folders, happyfiles
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 2.9.1
+Stable tag: 2.9.2
 License: GPL-3.0-or-later
 
 Manage Etch Collections directly in WordPress, with optional Wicked Folders or HappyFiles synchronization.
@@ -286,6 +286,12 @@ Example: [etch_collection_gallery collection="123" layout="slider" slides="4" ca
 == Changelog ==
 
 [Full changelog on GitHub](https://github.com/stphnwlkr/media-bridge-for-etch/blob/main/CHANGELOG.md).
+
+= 2.9.2 =
+* Retested upload, insert, and featured-image optimization on WordPress 7.2.
+* Skip oversized JPEGs before Cimo decoding and explain Uplink’s megapixel cutoff.
+* Optimize eligible WordPress image sizes during insertion while preserving originals above the 40-megapixel limit.
+* Keep the standalone Media Library and omit the experimental block-editor Media Manager.
 
 = 2.9.1 =
 * Keep the upload window open until queued files finish processing. Uploaded images become selectable after the batch completes.

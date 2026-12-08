@@ -63,7 +63,7 @@ final class Upload_Workspace {
 		wp_add_inline_script( 'wp-hooks', "['cimo.selectFiles.allowedLocations', 'cimo.dropZone.allowedLocations'].forEach(function (hook) { wp.hooks.addFilter(hook, 'uplink-media-bridge/upload-workspace', function (locations) { locations = Array.isArray(locations) ? locations : []; return locations.indexOf('" . self::SELECTOR . "') === -1 ? locations.concat(['" . self::SELECTOR . "']) : locations; }); });" );
 		wp_enqueue_style( 'uplink-mbe-upload-workspace', UPLINK_MBE_URL . 'assets/media-modal.css', array(), UPLINK_MBE_ASSET_VERSION );
 		self::ui_assets( array( 'uplink-mbe-upload-workspace' ) );
-		wp_enqueue_script( 'uplink-mbe-upload-workspace', UPLINK_MBE_URL . 'assets/upload-workspace.js', array( 'jquery' ), UPLINK_MBE_ASSET_VERSION, true );
+		wp_enqueue_script( 'uplink-mbe-upload-workspace', UPLINK_MBE_URL . 'assets/upload-workspace.js', array( 'jquery', 'wp-hooks' ), UPLINK_MBE_ASSET_VERSION, true );
 		wp_localize_script( 'uplink-mbe-upload-workspace', 'uplinkMbeUploadConfig', array(
 			'cimoAvailable' => defined( 'CIMO_FILE' ),
 			'uploadEncoder' => isset( get_allowed_mime_types()['webp'] ) ? add_query_arg( 'ver', UPLINK_MBE_ASSET_VERSION, UPLINK_MBE_URL . 'assets/image-encode-worker.js' ) : '',
@@ -102,6 +102,12 @@ final class Upload_Workspace {
 				'uploadOptimizationNoSavings' => __( 'WebP was not smaller. Original kept.', 'media-bridge-for-etch' ),
 				'uploadOptimizationFailed' => __( 'Could not optimize this image. Original kept.', 'media-bridge-for-etch' ),
 				'uploadOptimizationHelp' => __( 'WebP keeps the image dimensions and removes embedded metadata.', 'media-bridge-for-etch' ),
+				/* translators: %1$s: Image size in megapixels. %2$s: Uplink safety cutoff in megapixels. */
+				'cimoImageTooLarge' => __( 'Uplink skipped Cimo for this %1$s MP JPEG. Uplink’s safety cutoff for Cimo is about %2$s MP. Resize a copy before uploading.', 'media-bridge-for-etch' ),
+				/* translators: %s: Image size in megapixels. */
+				'webpImageTooLarge' => __( 'This JPEG is %s megapixels. Uplink can optimize JPEGs up to 25 megapixels.', 'media-bridge-for-etch' ),
+				/* translators: %s: Image size in megapixels. */
+				'imagePreviewTooLarge' => __( 'Preview skipped for this %s-megapixel JPEG.', 'media-bridge-for-etch' ),
 				/* translators: %d: Number of failed uploads. */
 				'retryFiles' => __( 'Retry %d', 'media-bridge-for-etch' ),
 				'topLevel' => __( 'Top level', 'media-bridge-for-etch' ),
@@ -117,6 +123,10 @@ final class Upload_Workspace {
 				/* translators: %1$d: Uploaded files. %2$d: Failed uploads. */
 				'uploadResult' => __( '%1$d uploaded · %2$d failed', 'media-bridge-for-etch' ),
 				'uploading' => __( 'Uploading…', 'media-bridge-for-etch' ),
+				'continueUpload' => __( 'Continue in background', 'media-bridge-for-etch' ),
+				'uploadWaiting' => __( 'WordPress is still waiting for the upload to finish. You can close this window and let it continue in the background.', 'media-bridge-for-etch' ),
+				'preparingCimoUpload' => __( 'Preparing images with Cimo…', 'media-bridge-for-etch' ),
+				'cimoPreparationFailed' => __( 'Cimo did not finish. The original files are ready to upload.', 'media-bridge-for-etch' ),
 				/* translators: %1$d: Finished files. %2$d: Total queued files. */
 				'uploadingFiles' => __( '%1$d of %2$d finished', 'media-bridge-for-etch' ),
 				'validFileName' => __( 'Enter a file name without slashes.', 'media-bridge-for-etch' ),

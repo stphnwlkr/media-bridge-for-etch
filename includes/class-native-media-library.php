@@ -62,6 +62,7 @@ final class Native_Media_Library {
 		if ( ! current_user_can( 'upload_files' ) || ! $this->etch->is_available() || 'native' !== $settings['provider'] || empty( $settings['default_media_screen'] ) ) {
 			return;
 		}
+		if ( wp_script_is( 'uplink-mbe-media-modal', 'enqueued' ) ) return;
 		Upload_Workspace::assets();
 		$manager_label = $this->manager_label();
 		$upload_destinations = $this->upload_destinations();
@@ -97,6 +98,7 @@ final class Native_Media_Library {
 				'parentCountDisplay' => Plugin::settings()['parent_count_display'],
 				'defaultMediaScreen' => ! empty( Plugin::settings()['default_media_screen'] ),
 				'strings'    => array(
+
 					'allMedia'       => __( 'All media', 'media-bridge-for-etch' ),
 					'collapseCollection' => __( 'Collapse collection', 'media-bridge-for-etch' ),
 					'collections'    => __( 'Collections', 'media-bridge-for-etch' ),
@@ -218,6 +220,12 @@ final class Native_Media_Library {
 					'uploadOptimizationNoSavings' => __( 'WebP was not smaller. Original kept.', 'media-bridge-for-etch' ),
 					'uploadOptimizationFailed' => __( 'Could not optimize this image. Original kept.', 'media-bridge-for-etch' ),
 					'uploadOptimizationHelp' => __( 'WebP keeps the image dimensions and removes embedded metadata.', 'media-bridge-for-etch' ),
+					/* translators: %1$s: Image size in megapixels. %2$s: Uplink safety cutoff in megapixels. */
+					'cimoImageTooLarge' => __( 'Uplink skipped Cimo for this %1$s MP JPEG. Uplink’s safety cutoff for Cimo is about %2$s MP. Resize a copy before uploading.', 'media-bridge-for-etch' ),
+					/* translators: %s: Image size in megapixels. */
+					'webpImageTooLarge' => __( 'This JPEG is %s megapixels. Uplink can optimize JPEGs up to 25 megapixels.', 'media-bridge-for-etch' ),
+					/* translators: %s: Image size in megapixels. */
+					'imagePreviewTooLarge' => __( 'Preview skipped for this %s-megapixel JPEG.', 'media-bridge-for-etch' ),
 					'validFileName' => __( 'Enter a file name without slashes.', 'media-bridge-for-etch' ),
 					'fileReady' => __( 'Ready', 'media-bridge-for-etch' ),
 					'fileWillOptimize' => __( 'Will optimize', 'media-bridge-for-etch' ),
@@ -232,6 +240,10 @@ final class Native_Media_Library {
 					/* translators: %d is the number of failed files ready to retry. */
 					'retryFiles' => __( 'Retry %d', 'media-bridge-for-etch' ),
 					'uploading' => __( 'Uploading…', 'media-bridge-for-etch' ),
+					'continueUpload' => __( 'Continue in background', 'media-bridge-for-etch' ),
+					'uploadWaiting' => __( 'WordPress is still waiting for the upload to finish. You can close this window and let it continue in the background.', 'media-bridge-for-etch' ),
+					'preparingCimoUpload' => __( 'Preparing images with Cimo…', 'media-bridge-for-etch' ),
+					'cimoPreparationFailed' => __( 'Cimo did not finish. The original files are ready to upload.', 'media-bridge-for-etch' ),
 					/* translators: 1: number of finished uploads, 2: total number of uploads. */
 					'uploadingFiles' => __( '%1$d of %2$d finished', 'media-bridge-for-etch' ),
 					/* translators: 1: number of successful uploads, 2: number of failed uploads. */
@@ -1669,7 +1681,8 @@ final class Native_Media_Library {
 			$this->etch->append_position( $saved_id, $parent );
 		}
 
-		wp_send_json_success( array( 'term_id' => $saved_id ) );
+		$saved_term = $this->etch->get_term( $saved_id );
+		wp_send_json_success( array( 'term_id' => $saved_id, 'name' => wp_specialchars_decode( $saved_term->name ?? $name ) ) );
 	}
 
 	public function ajax_reorder_collections(): void {

@@ -81,7 +81,10 @@ try {
 	file_put_contents( $raw, substr_replace( $jpeg, pack( 'nn', 6000, 7500 ), $sof + 5, 4 ) );
 	$plan = Image_Conversion::begin( $id ); $tokens[] = $plan['token'];
 	sizes_check( false === $plan['files']['original_image']['available'], 'Oversized original is listed without blocking the scaled/main image' );
-	sizes_reject( fn() => Image_Conversion::select_sizes( $plan['token'], 'all' ), 'All sizes rejects an oversized original explicitly' );
+	$eligible = array_keys( array_filter( $plan['files'], static fn( array $file ): bool => $file['available'] && empty( $file['excluded'] ) ) );
+	$selection = Image_Conversion::select_sizes( $plan['token'], 'all' );
+	sizes_check( $selection['sizes'] === $eligible && in_array( 'full', $selection['sizes'], true ) && ! in_array( 'original_image', $selection['sizes'], true ), 'All eligible sizes skips the oversized original' );
+	sizes_reject( fn() => Image_Conversion::select_sizes( $plan['token'], 'selected', array( 'original_image' ) ), 'Explicit selection rejects an oversized original' );
 	$selection = Image_Conversion::select_sizes( $plan['token'], 'main' );
 	sizes_check( $selection['sizes'] === array( 'full' ), 'Main-only selection works with an oversized unselected original' );
 	file_put_contents( $raw, $jpeg );

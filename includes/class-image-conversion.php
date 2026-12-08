@@ -31,11 +31,11 @@ final class Image_Conversion {
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'uplink_mbe_image_conversion' ), 'enabled' => ! empty( Plugin::settings()['image_conversion'] ), 'formats' => self::enabled_formats(), 'settingsUrl' => admin_url( 'upload.php?page=media-bridge-for-etch&tab=compression#uplink-mbe-compression-settings' ), 'worker' => UPLINK_MBE_URL . 'assets/image-encode-worker.js?v=' . UPLINK_MBE_ASSET_VERSION,
 			'strings' => array(
 				'sizesTitle' => __( 'Image sizes', 'media-bridge-for-etch' ),
-				'allSizes' => __( 'All sizes', 'media-bridge-for-etch' ), 'mainOnly' => __( 'Main image only', 'media-bridge-for-etch' ), 'chooseSizes' => __( 'Selected sizes', 'media-bridge-for-etch' ),
+				'allSizes' => __( 'All eligible sizes', 'media-bridge-for-etch' ), 'mainOnly' => __( 'Main image only', 'media-bridge-for-etch' ), 'chooseSizes' => __( 'Selected sizes', 'media-bridge-for-etch' ),
 				'excludedSize' => __( 'Excluded in Settings. Check to include for this image.', 'media-bridge-for-etch' ),
-				'exclusionsHint' => __( 'All sizes honors Settings exclusions. Choose Selected sizes to override them for this image.', 'media-bridge-for-etch' ),
+				'exclusionsHint' => __( 'All eligible sizes respects your Settings exclusions. Choose Selected sizes to include an excluded file.', 'media-bridge-for-etch' ),
 				'sizeHint' => __( 'Includes existing WordPress and custom sizes. Sizes that share a file are processed together once. Unselected files keep their current format.', 'media-bridge-for-etch' ),
-				'scopeLabel' => __( 'Optimize', 'media-bridge-for-etch' ), 'tooLarge' => __( 'A file exceeds the 40-megapixel limit. Choose the main image or select smaller sizes.', 'media-bridge-for-etch' ),
+				'scopeLabel' => __( 'Optimize', 'media-bridge-for-etch' ), 'tooLarge' => __( 'Files above Uplink’s 40-megapixel limit keep their current format.', 'media-bridge-for-etch' ),
 				'sizeInventory' => __( 'Available image files', 'media-bridge-for-etch' ), 'originalUpload' => __( 'Original upload', 'media-bridge-for-etch' ), 'selectionEmpty' => __( 'Select at least one image size before applying compression.', 'media-bridge-for-etch' ),
 				'selectedFiles' => __( 'files selected', 'media-bridge-for-etch' ), 'totalFiles' => __( 'files available', 'media-bridge-for-etch' ),
 				'previewOnly' => __( 'Previews show the main image. Only your selected sizes will be saved.', 'media-bridge-for-etch' ),
@@ -191,7 +191,12 @@ final class Image_Conversion {
 		$job = self::job( $token );
 		if ( ! in_array( $scope, array( 'all', 'main', 'selected' ), true ) ) self::fail( __( 'Choose a valid image-size option.', 'media-bridge-for-etch' ) );
 		$all = $job['all_files'] ?? $job['files'];
-		$keys = 'all' === $scope ? array_values( array_diff( array_keys( $all ), self::excluded_keys( $all, $job['aliases'] ) ) ) : ( 'main' === $scope ? array( 'full' ) : $sizes );
+		if ( 'all' === $scope ) {
+			$eligible = array_filter( $all, static fn( array $file ): bool => $file['available'] ?? true );
+			$keys = array_values( array_diff( array_keys( $eligible ), self::excluded_keys( $all, $job['aliases'] ) ) );
+		} else {
+			$keys = 'main' === $scope ? array( 'full' ) : $sizes;
+		}
 		if ( ! $keys ) self::fail( __( 'Select at least one image size.', 'media-bridge-for-etch' ) );
 		$selected = array();
 		foreach ( $keys as $key ) {

@@ -1197,11 +1197,11 @@
 			const media = this.media.find( item => Number( item.id ) === id );
 			if ( ! media || ! window.uplinkMbeCreateConversion || ! ( media.canConvert || ( media.conversion && media.canRestore ) ) ) return;
 
-			const $dialog = $( '<dialog class="uplink-mbe-comparison-dialog" />' ).attr( 'aria-label', config.strings.optimizeImage );
-			const $done = $( '<button type="button" class="button" />' ).text( config.strings.close );
+			const $dialog = $( '<dialog class="uplink-mbe-comparison-dialog uplink-mbe-picker-optimization uplink-mbe-optimization-theme wa-theme-default" />' ).attr( 'aria-label', config.strings.optimizeImage );
+			const $done = $( '<button type="button" class="button" autofocus />' ).text( config.strings.close );
 			const $root = $( '<div />' );
-			const $body = $( '<div class="uplink-mbe-attachment-dialog" />' ).append( $root );
-			$dialog.append( $( '<header />' ).append( $( '<strong />' ).text( media.filename ), $done ), $body );
+			const $mediaModal = this.controller.$el.closest( '.media-modal' );
+			$dialog.append( $( '<header />' ).append( $( '<h2 />' ).text( media.filename ), $done ), $root );
 			const dialog = $dialog[0];
 			this.optimizationDialog = dialog;
 			const refresh = async () => {
@@ -1214,6 +1214,8 @@
 			};
 			const converter = window.uplinkMbeCreateConversion( $root[0], {
 				onChange: refresh,
+				colorSource: $mediaModal[0],
+				dialogHost: dialog,
 				onBusy: busy => $done.prop( 'disabled', busy ),
 			} );
 			$done.on( 'click', () => dialog.close() );
@@ -1224,7 +1226,7 @@
 				this.optimizationDialog = null;
 				$dialog.remove();
 			} );
-			this.controller.$el.closest( '.media-modal' ).after( $dialog );
+			$mediaModal.after( $dialog );
 			converter.render( media );
 			dialog.showModal();
 		},
@@ -1271,8 +1273,12 @@
 		},
 
 		selectCollection( event ) {
-			this.filter = event.currentTarget.dataset.filter;
-			this.collectionId = Number( event.currentTarget.dataset.collection ) || 0;
+			this.showCollection( event.currentTarget.dataset.filter, Number( event.currentTarget.dataset.collection ) || 0 );
+		},
+
+		showCollection( filter, collectionId ) {
+			this.filter = filter;
+			this.collectionId = collectionId;
 			this.controller.uplinkMbeCollectionFilter = this.filter;
 			this.controller.uplinkMbeCollectionId = this.collectionId;
 			this.page = 1;
