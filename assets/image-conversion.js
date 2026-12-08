@@ -1,9 +1,11 @@
 (()=>{
 'use strict';
 const config=window.uplinkMbeConversion;if(!config)return;
+function createConversion(root,{onChange,onBusy}={}){
+const listeners=new AbortController();
+const {signal}=listeners;
 let current=null,job=null,results={},urls=[],worker=null,sequence=0,busy=false,reloadAfter=false,originalBlob=null,originalUrl=null,comparisonDialog=null,infoPopup=null,largeControls=null,previewFocus=null;
-const root=document.getElementById('uplink-mbe-conversion-controls');if(!root)return;
-root.classList.add('uplink-mbe-optimization-theme','wa-theme-default');
+root.classList.add('uplink-mbe-conversion-controls','uplink-mbe-optimization-theme','wa-theme-default');
 const text=config.strings;
 let sizeScope='all',sizePanel=null,sizeChecks=[],sizeSummary=null,scopeGroup=null,saveProgress=null;
 function button(content,cls=''){const node=el('wa-button',content,cls);node.setAttribute('size','s');node.setAttribute('variant',cls.includes('button-primary')?'brand':'neutral');node.setAttribute('appearance',cls.includes('button-primary')?'filled':'outlined');return node;}
@@ -63,7 +65,7 @@ function syncControls(){
 function locked(value,preview=false){
  if(value&&preview)previewFocus=document.activeElement;
  busy=value;root.setAttribute('aria-busy',String(value));syncControls();if(!preview)progressOverlay(value);
- document.dispatchEvent(new CustomEvent('uplink-mbe-conversion-busy',{detail:value}));
+ if(onBusy)onBusy(value);else document.dispatchEvent(new CustomEvent('uplink-mbe-conversion-busy',{detail:value}));
  if(!value&&preview){const focus=previewFocus;previewFocus=null;if(document.activeElement===document.body&&focus?.isConnected&&!focus.disabled)focus.focus({preventScroll:true});}
 }
 
@@ -87,7 +89,9 @@ function render(media,force=false){
    for(const row of info.rows){const line=el('tr');[row.size+' · '+row.width+'×'+row.height,bytes(row.before),bytes(row.after),(100*(row.before-row.after)/row.before).toFixed(1)+'%'].forEach(value=>line.append(el('td',value)));body.append(line);}table.append(body);root.append(table);
   }
   restore=button(text.restore,'button');restore.type='button';restore.addEventListener('click',()=>action(async()=>{
-   status(text.restoring);await request('restore');status(text.restored);reloadAfter=true;
+   status(text.restoring);await request('restore');
+   if(onChange){render(await onChange(current.id),true);status(text.restored);}
+   else{status(text.restored);reloadAfter=true;}
   }));if(media.canRestore)root.append(restore);root.append(notice);return;
  }
  const configured=Array.isArray(config.formats)?config.formats:['webp','avif'];
@@ -121,7 +125,8 @@ function applyContrastColors(target){
  target.classList.toggle('wa-dark',luminance(surface)<0.2);target.classList.toggle('wa-light',luminance(surface)>=0.2);
 }
 const paletteSource=root.closest('.uplink-mbe-native-wrap');
-if(paletteSource)new MutationObserver(()=>{applyContrastColors(root);if(comparisonDialog)applyContrastColors(comparisonDialog);if(infoPopup)applyContrastColors(infoPopup.popup);}).observe(paletteSource,{attributes:true,attributeFilter:['style','class']});
+const paletteObserver=paletteSource&&new MutationObserver(()=>{applyContrastColors(root);if(comparisonDialog)applyContrastColors(comparisonDialog);if(infoPopup)applyContrastColors(infoPopup.popup);});
+paletteObserver?.observe?.(paletteSource,{attributes:true,attributeFilter:['style','class']});
 
 function releaseUrl(url){if(!url)return;URL.revokeObjectURL(url);urls=urls.filter(item=>item!==url);}
 function closeComparison(){largeControls=null;if(comparisonDialog){comparisonDialog.close();comparisonDialog.remove();comparisonDialog=null;}}
@@ -206,10 +211,10 @@ function createJxlInfo(){
   button.setAttribute('aria-expanded','true');button.setAttribute('aria-describedby',popup.id);infoPopup={popup,button};
  });return button;
 }
-document.addEventListener('click',event=>{if(infoPopup&&!infoPopup.popup.contains(event.target)&&!infoPopup.button.contains(event.target))closeInfo();});
-document.addEventListener('keydown',event=>{if(event.key==='Escape'&&infoPopup){event.preventDefault();event.stopPropagation();closeInfo(true);}},true);
-window.addEventListener('resize',()=>closeInfo());
-document.addEventListener('scroll',event=>{if(infoPopup&&!infoPopup.popup.contains(event.target))closeInfo();},true);
+document.addEventListener('click',event=>{if(infoPopup&&!infoPopup.popup.contains(event.target)&&!infoPopup.button.contains(event.target))closeInfo();},{signal});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&infoPopup){event.preventDefault();event.stopPropagation();closeInfo(true);}},{capture:true,signal});
+window.addEventListener('resize',()=>closeInfo(),{signal});
+document.addEventListener('scroll',event=>{if(infoPopup&&!infoPopup.popup.contains(event.target))closeInfo();},{capture:true,signal});
 function createFormatCard(format,value){
  const card=el('wa-card','','uplink-mbe-conversion-card');card.dataset.format=format;
  const header=el('div','','uplink-mbe-format-heading'),heading=el('h4',label(format));header.slot='header';header.append(heading);const badge=el('wa-badge',text.previewBadge);badge.setAttribute('appearance','outlined');badge.setAttribute('variant','neutral');header.append(badge);
@@ -327,10 +332,23 @@ async function save(format){
    if(saveProgress)saveProgress.value=Math.round(100*(i+1)/entries.length);
   }
   status(text.updating);const saved=await request('commit',{token:job.token});
-  render({...current,conversion:saved.summary},true);document.dispatchEvent(new CustomEvent('uplink-mbe-conversion-complete',{detail:{id:current.id}}));
+  render({...current,conversion:saved.summary},true);
+  if(onChange)await onChange(current.id);
+  else document.dispatchEvent(new CustomEvent('uplink-mbe-conversion-complete',{detail:{id:current.id}}));
   status(text.complete.replace('%1$d',saved.sizes).replace('%2$d',saved.references));
  }catch(error){try{await request('cancel',{token:job.token});}catch(_){}render(current,true);throw error;}finally{if(worker){worker.terminate();worker=null;}}
 }
-document.addEventListener('uplink-mbe-attachment-shown',event=>render(event.detail));
-window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(busy){event.preventDefault();event.returnValue='';}},{signal});
+return {
+ render,
+ destroy(){listeners.abort();paletteObserver?.disconnect?.();clean();}
+};
+}
+
+window.uplinkMbeCreateConversion=createConversion;
+const root=document.getElementById('uplink-mbe-conversion-controls');
+if(root){
+ const converter=createConversion(root);
+ document.addEventListener('uplink-mbe-attachment-shown',event=>converter.render(event.detail));
+}
 })();

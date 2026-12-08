@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9.1
+- Keep the upload window open until queued files finish processing. Uploaded images become selectable after the batch completes.
+- Optimize existing images from the enhanced media picker before inserting them or setting a featured image.
+
 ## 2.9.0
 * Tested with WordPress 7.2.
 * Add an optional WebP optimizer for JPEG and PNG files in the enhanced upload queue when Cimo is unavailable. Preview the smaller file or switch back to the original before uploading.

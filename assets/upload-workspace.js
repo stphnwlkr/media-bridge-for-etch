@@ -495,6 +495,24 @@
 		} );
 		$workspace.find( '.uplink-mbe-upload-cancel' ).on( 'click', () => frame.close() );
 
+		const uploadPending = () => state.uploading && ! state.batchFinished;
+		frame.uplinkMbeUploadPending = uploadPending;
+		const modal = frame.modal;
+		const closeModal = modal?.close;
+		const selectInModal = modal?.selectHandler;
+		if ( modal ) {
+			modal.close = function () {
+				return uploadPending() ? this : closeModal.apply( this, arguments );
+			};
+			modal.selectHandler = function ( event ) {
+				if ( uploadPending() ) {
+					event.preventDefault();
+					return;
+				}
+				return selectInModal?.apply( this, arguments );
+			};
+		}
+
 		function updateUploadProgress() {
 			const total = Number( frame.uplinkMbeStagedUploadCount ) || state.uploadModels.size;
 			const complete = state.successfulIds.size + state.failures.size;
@@ -539,10 +557,17 @@
 			$progressText.text( state.batchSummary );
 			if ( state.successfulIds.size ) frame.uplinkMbeRefreshUploadResults?.();
 			restoreUploadControls();
+			if ( ! state.failures.size && ! frame.uplinkMbeManagerUpload && 'upload' === frame.content?.mode() ) {
+				const library = frame.state();
+				for ( const { attachment } of state.uploadModels.values() ) {
+					if ( state.successfulIds.has( Number( attachment.id ) ) ) library?.uploading?.( attachment );
+				}
+				if ( 'upload' === frame.content.mode() ) frame.content.mode( 'browse' );
+			}
 		}
 
-		const recordUploadSuccess = async ( id ) => {
-			if ( ! state.uploading ) return false;
+		const recordUploadSuccess = async ( id, attachment ) => {
+			if ( ! state.uploading || ( attachment && ! state.uploadModels.has( attachment.cid ) ) ) return false;
 			state.successfulIds.add( Number( id ) );
 			updateUploadProgress();
 			await finishUploadBatch();
@@ -576,6 +601,11 @@
 
 		frame.once( 'close', () => {
 			optimization.abort();
+			delete frame.uplinkMbeUploadPending;
+			if ( modal ) {
+				modal.close = closeModal;
+				modal.selectHandler = selectInModal;
+			}
 			frame.$el.off( 'change.uplinkMbeRename' );
 			state.previewUrls.forEach( url => URL.revokeObjectURL( url ) );
 			state.previewUrls.clear();
