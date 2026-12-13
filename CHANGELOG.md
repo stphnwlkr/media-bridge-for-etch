@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.11.0
+- Add a Focal Point control to the selected Image or Dynamic Image in the Etch builder.
+- Preview the crop, choose or create a CSS class, and write object-position with Add to CSS. Save in Etch to keep the change.
+- Open the draggable picker beside the image’s media control.
+- Choose 1:1, 4:3, 3:2, 16:9, or 4:5 in all crop previews. The default is 16:9 and the choice only affects the preview.
+
 ## 2.10.0
 - Add optional visual image focal points with a draggable marker, rule-of-thirds guides, and a live crop preview.
 - Set a default in the Enhanced Media Manager and an optional featured-image override in the WordPress post sidebar.

@@ -10,6 +10,7 @@ final class Focal_Point {
 		add_action( 'init', array( $this, 'register_meta' ), 20 );
 		add_action( 'enqueue_block_assets', array( $this, 'render_assets' ), 1 );
 		add_action( 'enqueue_block_editor_assets', array( $this, 'editor_assets' ), 20 );
+		add_action( 'wp_enqueue_scripts', array( $this, 'etch_builder_assets' ), 120 );
 		add_action( 'wp_ajax_uplink_image_focal_point', array( $this, 'save_attachment' ) );
 		add_filter( 'wp_get_attachment_image_attributes', array( $this, 'image_attributes' ), 20, 2 );
 		add_filter( 'render_block_core/image', array( $this, 'image_block' ), 20, 2 );
@@ -108,6 +109,18 @@ final class Focal_Point {
 			$dependencies[] = 'mrw-focal-point-picker';
 		}
 		wp_enqueue_script( 'uplink-mbe-featured-focal-point', UPLINK_MBE_URL . 'assets/featured-focal-point.js', $dependencies, (string) filemtime( UPLINK_MBE_PATH . 'assets/featured-focal-point.js' ), true );
+	}
+
+	public function etch_builder_assets(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only detects the current builder screen.
+		$mode = isset( $_GET['etch'] ) && is_string( $_GET['etch'] ) ? sanitize_text_field( wp_unslash( $_GET['etch'] ) ) : '';
+		if ( 'magic' !== $mode || ! is_front_page() || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		self::library_assets();
+		$handle = 'uplink-mbe-etch-focal-point';
+		wp_enqueue_style( $handle, UPLINK_MBE_URL . 'assets/etch-focal-point.css', array( 'uplink-mbe-focal-point' ), (string) filemtime( UPLINK_MBE_PATH . 'assets/etch-focal-point.css' ) );
+		wp_enqueue_script( $handle, UPLINK_MBE_URL . 'assets/etch-focal-point.js', array( 'uplink-mbe-focal-point', 'wp-api-fetch' ), (string) filemtime( UPLINK_MBE_PATH . 'assets/etch-focal-point.js' ), true );
 	}
 
 	public static function attachment_data( int $id ): array {

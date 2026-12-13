@@ -4,7 +4,7 @@ Tags: etch, media, folders, wicked folders, happyfiles
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 2.10.0
+Stable tag: 2.11.0
 License: GPL-3.0-or-later
 
 Manage Etch Collections directly in WordPress, with optional Wicked Folders or HappyFiles synchronization.
@@ -79,7 +79,7 @@ Enable visual focal point pickers in the plugin settings. This option is off by 
 
 To override the default for one post, open Featured image focal point in the WordPress post sidebar, set the position, and save the post. Choose Use image default to clear the override.
 
-On the Etch frontend, use a Dynamic Image with a WordPress media ID, or bind its media ID to the post’s image ID to use the featured-image override. The editing canvas can show a different crop. Use Cover and constrain the dimensions of the image itself to see the crop.
+On the Etch frontend, use a Dynamic Image with a WordPress media ID, or bind its media ID to the post’s image ID to use the featured-image override. The editing canvas can show a different crop when it is using only the saved attachment position. To style a specific image in Etch, select it, click Focal Point next to Add Attributes, choose a CSS class, and click Add to CSS. Save in Etch to persist the class change. Use Cover and constrain the dimensions of the image itself to see the crop.
 
 == Installation ==
 
@@ -291,6 +291,12 @@ Insert Collection Slider and select a collection. Choose one image for a single-
 Example: [etch_collection_gallery collection="123" layout="slider" slides="4" carousel_tablet="2" carousel_mobile="1" nav_position="bottom" nav_alignment="end" nav_shape="pill" nav_content="icon"]
 
 == Changelog ==
+
+= 2.11.0 =
+* Add a Focal Point control to the selected Image or Dynamic Image in the Etch builder.
+* Preview the crop, choose or create a CSS class, and write object-position with Add to CSS. Save in Etch to keep the change.
+* Open the draggable picker beside the image’s media control.
+* Choose 1:1, 4:3, 3:2, 16:9, or 4:5 in all crop previews. The default is 16:9 and the choice only affects the preview.
 
 = 2.10.0 =
 * Add optional visual image focal points with a draggable marker, rule-of-thirds guides, and a live crop preview.

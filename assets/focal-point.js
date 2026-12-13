@@ -26,10 +26,20 @@
 		image.draggable = false;
 		const marker = add( source, 'span', '', 'uplink-focal-marker' );
 		marker.setAttribute( 'aria-hidden', 'true' );
-		add( picker, 'span', __( 'Crop preview', 'media-bridge-for-etch' ) );
+		const previewControl = add( picker, 'label', '', 'uplink-focal-preview-control' );
+		add( previewControl, 'span', __( 'Crop preview aspect ratio', 'media-bridge-for-etch' ) );
+		const ratio = add( previewControl, 'select', '' );
+		for ( const [ width, height ] of [ [ 1, 1 ], [ 4, 3 ], [ 3, 2 ], [ 16, 9 ], [ 4, 5 ] ] ) {
+			const option = add( ratio, 'option', `${ width }:${ height }` );
+			option.value = `${ width } / ${ height }`;
+		}
+		ratio.value = '16 / 9';
 		const preview = add( picker, 'img', '', 'uplink-focal-preview' );
 		preview.src = options.url;
 		preview.alt = '';
+		ratio.addEventListener( 'change', () => {
+			preview.style.aspectRatio = ratio.value;
+		} );
 		const coordinates = add( picker, 'div', '', 'uplink-focal-coordinates' );
 		const inputs = {};
 		for ( const [ axis, text ] of [ [ 'x', __( 'Left', 'media-bridge-for-etch' ) ], [ 'y', __( 'Top', 'media-bridge-for-etch' ) ] ] ) {

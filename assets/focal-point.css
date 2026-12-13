@@ -63,6 +63,18 @@
 		linear-gradient(to bottom, rgb(0 0 0 / 40%) 50%, rgb(255 255 255 / 70%) 50%) 0 66.667% / 100% 2px no-repeat;
 }
 
+.uplink-focal-preview-control {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+
+.uplink-focal-preview-control select {
+	max-width: 100%;
+}
+
 .uplink-focal-preview {
 	display: block;
 	width: 100%;
