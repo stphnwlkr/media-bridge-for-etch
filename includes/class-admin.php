@@ -86,6 +86,7 @@ final class Admin {
 			'native_media_collections' => $flag( 'native_media_collections' ),
 			'etch_asset_manager_controls' => $flag( 'etch_asset_manager_controls' ),
 			'file_replacement' => $flag( 'file_replacement' ),
+			'image_focal_point' => $flag( 'image_focal_point' ),
 			'collection_gallery' => $flag( 'collection_gallery' ),
 			'exif_dynamic_data' => $flag( 'exif_dynamic_data' ),
 			'exif_gps'         => $flag( 'exif_gps' ),
@@ -303,6 +304,21 @@ final class Admin {
 
 
 
+					<section class="uplink-mbe-card">
+						<h2><?php esc_html_e( 'Image focal points', 'media-bridge-for-etch' ); ?></h2>
+						<input type="hidden" name="uplink_mbe_settings[image_focal_point]" value="0">
+						<label class="uplink-mbe-toggle"><input type="checkbox" name="uplink_mbe_settings[image_focal_point]" value="1" <?php checked( $settings['image_focal_point'] ); ?>><span><?php esc_html_e( 'Enable visual focal point pickers', 'media-bridge-for-etch' ); ?></span></label>
+						<p class="description"><?php esc_html_e( 'Off by default. A focal point controls which part of an image stays in view when its display area crops it. Set a default per image and an optional featured-image override per post.', 'media-bridge-for-etch' ); ?></p>
+						<details>
+							<summary><?php esc_html_e( 'How to use focal points', 'media-bridge-for-etch' ); ?></summary>
+							<ul>
+								<li><strong><?php esc_html_e( 'Uplink Media Library', 'media-bridge-for-etch' ); ?></strong> <?php esc_html_e( 'Use the Enhanced Media Manager, open an image, and choose Focal point. Drag the marker, use the Left and Top fields for precision, then select Save focal point. Existing Media Focus Point positions are available automatically.', 'media-bridge-for-etch' ); ?></li>
+								<li><strong><?php esc_html_e( 'WordPress block editor', 'media-bridge-for-etch' ); ?></strong> <?php esc_html_e( 'Set the featured image, then open Featured image focal point in the post sidebar. Set the position and save the post. Choose Use image default to clear the override.', 'media-bridge-for-etch' ); ?></li>
+								<li><?php echo wp_kses( __( '<strong>Etch</strong> Use a Dynamic Image with a WordPress media ID. For a featured image, use the source post’s image ID, for example <code>{this.image.id}</code>, to use its override. Images inserted as plain URLs need an explicit position.', 'media-bridge-for-etch' ), array( 'strong' => array(), 'code' => array() ) ); ?></li>
+							</ul>
+							<p><?php esc_html_e( 'To see the position affect the crop, give the image a display size or aspect ratio and use Cover for its object fit.', 'media-bridge-for-etch' ); ?></p>
+						</details>
+					</section>
 					<section class="uplink-mbe-card">
 						<h2><?php esc_html_e( 'File replacement', 'media-bridge-for-etch' ); ?></h2>
 						<input type="hidden" name="uplink_mbe_settings[file_replacement]" value="0">

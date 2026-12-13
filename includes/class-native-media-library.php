@@ -741,7 +741,12 @@ final class Native_Media_Library {
 		wp_add_inline_style( 'uplink-mbe-native-media', $this->custom_color_css() );
 		Exif_Map::assets();
 		Image_Conversion::assets();
-		wp_enqueue_script( 'uplink-mbe-native-media', UPLINK_MBE_URL . 'assets/native-media.js', array( 'media-editor' ), $native_media_asset_version, true );
+		$native_media_dependencies = array( 'media-editor' );
+		if ( Focal_Point::enabled() ) {
+			Focal_Point::library_assets();
+			$native_media_dependencies[] = 'uplink-mbe-focal-point';
+		}
+		wp_enqueue_script( 'uplink-mbe-native-media', UPLINK_MBE_URL . 'assets/native-media.js', $native_media_dependencies, $native_media_asset_version . '.focal.1', true );
 		$this->enqueue_attachment_compatibility_assets();
 
 		$taxonomy        = get_taxonomy( $this->etch->taxonomy() );
@@ -1171,6 +1176,7 @@ final class Native_Media_Library {
 <wa-tab panel="file" id="uplink-mbe-attachment-file-tab" aria-selected="false" aria-controls="uplink-mbe-attachment-file-panel"><?php esc_html_e( 'Metadata', 'media-bridge-for-etch' ); ?></wa-tab>
 <wa-tab panel="exif" id="uplink-mbe-attachment-exif-tab" aria-selected="false" aria-controls="uplink-mbe-attachment-exif" hidden><?php esc_html_e( 'EXIF', 'media-bridge-for-etch' ); ?></wa-tab>
 <wa-tab panel="optimization" id="uplink-mbe-attachment-optimization-tab" aria-selected="false" aria-controls="uplink-mbe-attachment-optimization" hidden><?php esc_html_e( 'Optimization', 'media-bridge-for-etch' ); ?></wa-tab>
+<wa-tab panel="focal" id="uplink-mbe-attachment-focal-tab" aria-selected="false" aria-controls="uplink-mbe-attachment-focal-panel" hidden><?php esc_html_e( 'Focal point', 'media-bridge-for-etch' ); ?></wa-tab>
 								<wa-tab-panel name="main" id="uplink-mbe-attachment-main-panel" class="uplink-mbe-attachment-metadata-panel uplink-mbe-attachment-section uplink-mbe-attachment-fields" role="tabpanel" aria-labelledby="uplink-mbe-attachment-main-tab"><div class="uplink-mbe-attachment-field-stack">
 																		<wa-input size="small" label="<?php esc_attr_e( 'Title', 'media-bridge-for-etch' ); ?>" type="text" id="uplink-mbe-attachment-title-input"></wa-input>
 																		<wa-textarea size="small" label="<?php esc_attr_e( 'Alt text', 'media-bridge-for-etch' ); ?>" id="uplink-mbe-attachment-alt" rows="3"></wa-textarea>
@@ -1201,6 +1207,7 @@ final class Native_Media_Library {
 								</wa-tab-panel>
 								<wa-tab-panel name="exif" class="uplink-mbe-attachment-metadata-panel uplink-mbe-attachment-exif" id="uplink-mbe-attachment-exif" role="tabpanel" aria-labelledby="uplink-mbe-attachment-exif-tab" hidden><dl></dl></wa-tab-panel>
 								<wa-tab-panel name="optimization" class="uplink-mbe-attachment-metadata-panel uplink-mbe-optimization-details" id="uplink-mbe-attachment-optimization" role="tabpanel" aria-labelledby="uplink-mbe-attachment-optimization-tab" hidden><div id="uplink-mbe-conversion-controls" hidden></div><div class="uplink-mbe-optimization-groups" id="uplink-mbe-attachment-optimization-list"></div></wa-tab-panel>
+								<wa-tab-panel name="focal" id="uplink-mbe-attachment-focal-panel" class="uplink-mbe-attachment-metadata-panel" role="tabpanel" aria-labelledby="uplink-mbe-attachment-focal-tab" hidden><div id="uplink-mbe-attachment-focal-point"></div></wa-tab-panel>
 							</wa-tab-group>
 							<div class="uplink-mbe-attachment-actions">
 								<a href="#" class="button" id="uplink-mbe-attachment-edit" title="<?php esc_attr_e( 'Edit image', 'media-bridge-for-etch' ); ?>" aria-label="<?php esc_attr_e( 'Edit image', 'media-bridge-for-etch' ); ?>" hidden><span class="dashicons dashicons-wordpress-alt" aria-hidden="true"></span><span><?php esc_html_e( 'Edit', 'media-bridge-for-etch' ); ?></span></a>
@@ -2416,6 +2423,10 @@ final class Native_Media_Library {
 
 		if ( $include_compat ) {
 			$data['compat'] = $this->attachment_compatibility_data( $attachment_id );
+			if ( $is_image && Focal_Point::enabled() && current_user_can( 'edit_post', $attachment_id ) ) {
+				$data['focalPoint'] = Focal_Point::attachment_data( $attachment_id );
+			}
+
 		}
 
 		return $data;
@@ -2440,8 +2451,11 @@ final class Native_Media_Library {
 			require_once ABSPATH . 'wp-admin/includes/media.php';
 		}
 
-		$exclude_etch = function ( array $fields ): array {
+		$exclude_etch = function ( array $fields ) use ( $attachment_id ): array {
 			unset( $fields[ $this->etch->taxonomy() ], $fields['uplink_mbe_collections'] );
+			if ( Focal_Point::enabled() && wp_attachment_is_image( $attachment_id ) && function_exists( 'wpcmfp_media_add_media_custom_field' ) ) {
+				unset( $fields['background_position_desktop'] );
+			}
 			return $fields;
 		};
 		add_filter( 'attachment_fields_to_edit', $exclude_etch, PHP_INT_MAX );

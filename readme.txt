@@ -4,7 +4,7 @@ Tags: etch, media, folders, wicked folders, happyfiles
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 2.9.2
+Stable tag: 2.10.0
 License: GPL-3.0-or-later
 
 Manage Etch Collections directly in WordPress, with optional Wicked Folders or HappyFiles synchronization.
@@ -73,6 +73,13 @@ Deactivation and uninstall cleanup options are available in About. Review them b
 = Documentation =
 
 [Read the complete documentation](https://github.com/stphnwlkr/media-bridge-for-etch/blob/main/README.md) for migration, permissions, EXIF, shortcode attributes, integrations, and data retention details.
+
+= Image focal points =
+Enable visual focal point pickers in the plugin settings. This option is off by default. In the Enhanced Media Manager, open an image and choose Focal point. Drag the marker, review the crop, and select Save focal point. Existing Media Focus Point attachment positions are available automatically.
+
+To override the default for one post, open Featured image focal point in the WordPress post sidebar, set the position, and save the post. Choose Use image default to clear the override.
+
+On the Etch frontend, use a Dynamic Image with a WordPress media ID, or bind its media ID to the post’s image ID to use the featured-image override. The editing canvas can show a different crop. Use Cover and constrain the dimensions of the image itself to see the crop.
 
 == Installation ==
 
@@ -284,6 +291,13 @@ Insert Collection Slider and select a collection. Choose one image for a single-
 Example: [etch_collection_gallery collection="123" layout="slider" slides="4" carousel_tablet="2" carousel_mobile="1" nav_position="bottom" nav_alignment="end" nav_shape="pill" nav_content="icon"]
 
 == Changelog ==
+
+= 2.10.0 =
+* Add optional visual image focal points with a draggable marker, rule-of-thirds guides, and a live crop preview.
+* Set a default in the Enhanced Media Manager and an optional featured-image override in the WordPress post sidebar.
+* Apply positions as frontend CSS defaults in Etch and WordPress so element styles can override them without `!important`.
+* Reuse existing attachment positions saved by Media Focus Point.
+* Read the same featured-image coordinates as MRW. Automatic application for Etch Dynamic Images is available on the frontend.
 
 [Full changelog on GitHub](https://github.com/stphnwlkr/media-bridge-for-etch/blob/main/CHANGELOG.md).
 

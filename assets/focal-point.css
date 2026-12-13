@@ -1,0 +1,113 @@
+.uplink-focal-picker {
+	display: grid;
+	gap: 0.75rem;
+	margin-block: 0.75rem;
+	min-inline-size: 0;
+}
+
+.uplink-focal-source {
+	position: relative;
+	inline-size: fit-content;
+	max-inline-size: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	cursor: crosshair;
+	touch-action: none;
+	user-select: none;
+	overflow: hidden;
+	border-radius: 0.25rem;
+}
+
+.uplink-focal-source img {
+	display: block;
+	width: auto;
+	max-width: 100%;
+	max-height: 18rem;
+	height: auto;
+}
+
+.uplink-focal-source:focus-visible {
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+
+.uplink-focal-marker {
+	position: absolute;
+	width: 1.25rem;
+	height: 1.25rem;
+	border: 2px solid white;
+	border-radius: 50%;
+	background: rgb(0 0 0 / 45%);
+	box-shadow: 0 0 0 1px black;
+	transform: translate(-50%, -50%);
+	cursor: grab;
+	z-index: 1;
+}
+
+.uplink-focal-source.is-dragging,
+.uplink-focal-source.is-dragging .uplink-focal-marker {
+	cursor: grabbing;
+}
+
+.uplink-focal-source.is-dragging::before {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	content: "";
+	background:
+		linear-gradient(to right, rgb(0 0 0 / 40%) 50%, rgb(255 255 255 / 70%) 50%) 33.333% 0 / 2px 100% no-repeat,
+		linear-gradient(to right, rgb(0 0 0 / 40%) 50%, rgb(255 255 255 / 70%) 50%) 66.667% 0 / 2px 100% no-repeat,
+		linear-gradient(to bottom, rgb(0 0 0 / 40%) 50%, rgb(255 255 255 / 70%) 50%) 0 33.333% / 100% 2px no-repeat,
+		linear-gradient(to bottom, rgb(0 0 0 / 40%) 50%, rgb(255 255 255 / 70%) 50%) 0 66.667% / 100% 2px no-repeat;
+}
+
+.uplink-focal-preview {
+	display: block;
+	width: 100%;
+	aspect-ratio: 16 / 9;
+	object-fit: cover;
+	border-radius: 0.25rem;
+}
+
+.uplink-focal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.uplink-focal-coordinates {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.5rem;
+}
+
+.uplink-focal-coordinates label {
+	display: grid;
+	gap: 0.25rem;
+}
+
+.uplink-focal-coordinates input[type="number"] {
+	box-sizing: border-box;
+	width: 100%;
+	min-width: 0;
+	color: inherit;
+	background: transparent;
+	border-color: currentColor;
+}
+
+.uplink-featured-focal-point .editor-post-featured-image__preview-image {
+	object-position: var(--uplink-featured-position, 50% 50%);
+}
+
+.uplink-featured-focal-point .components-panel__body {
+	margin-inline: -16px;
+}
+
+@media (max-width: 900px) {
+	.uplink-mbe-attachment-inspector.is-expanded:has(#uplink-mbe-attachment-focal-tab[aria-selected="true"]) .uplink-mbe-attachment-preview-wrap {
+		display: none;
+	}
+}

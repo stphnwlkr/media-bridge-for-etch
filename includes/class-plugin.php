@@ -84,6 +84,9 @@ final class Plugin {
 		new Image_Sizes();
 		new Etch_Asset_Manager();
 		new Native_Media_Library( $this->providers['etch'], is_admin() );
+		if ( Focal_Point::enabled() ) {
+			new Focal_Point();
+		}
 		add_action( 'init', array( $this, 'boot' ), 100 );
 		if ( is_admin() ) {
 			add_action( 'admin_enqueue_scripts', array( $this, 'command_palette_assets' ), 20 );
@@ -209,6 +212,7 @@ final class Plugin {
 			'native_media_collections' => 1,
 			'etch_asset_manager_controls' => 1,
 			'file_replacement' => 0,
+			'image_focal_point' => 0,
 			'collection_gallery' => 1,
 			'exif_dynamic_data' => 1,
 			'exif_gps'         => 0,

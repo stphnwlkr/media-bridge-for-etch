@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.0
+- Add optional visual image focal points with a draggable marker, rule-of-thirds guides, and a live crop preview.
+- Set a default in the Enhanced Media Manager and an optional featured-image override in the WordPress post sidebar.
+- Apply positions as frontend CSS defaults in Etch and WordPress so element styles can override them without `!important`.
+- Reuse existing attachment positions saved by Media Focus Point.
+- Read the same featured-image coordinates as MRW. Automatic application for Etch Dynamic Images is available on the frontend.
+
 ## 2.9.2
 - Retested upload, insert, and featured-image optimization on WordPress 7.2.
 - Skip oversized JPEGs before Cimo decoding and explain Uplink’s megapixel cutoff.

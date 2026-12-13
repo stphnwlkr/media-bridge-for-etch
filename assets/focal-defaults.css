@@ -1,0 +1,7 @@
+@layer uplink-focal-defaults {
+	:where(img[style*="--uplink-focal-position:"]) {
+		/* Automatic.css uses this token in its global img rule. */
+		--object-position: var(--uplink-focal-position);
+		object-position: var(--object-position);
+	}
+}
