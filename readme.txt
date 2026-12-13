@@ -4,7 +4,7 @@ Tags: etch, media, folders, wicked folders, happyfiles
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 8.3
-Stable tag: 2.11.0
+Stable tag: 2.11.1
 License: GPL-3.0-or-later
 
 Manage Etch Collections directly in WordPress, with optional Wicked Folders or HappyFiles synchronization.
@@ -291,6 +291,9 @@ Insert Collection Slider and select a collection. Choose one image for a single-
 Example: [etch_collection_gallery collection="123" layout="slider" slides="4" carousel_tablet="2" carousel_mobile="1" nav_position="bottom" nav_alignment="end" nav_shape="pill" nav_content="icon"]
 
 == Changelog ==
+
+= 2.11.1 =
+* Fix attachment caption lookups that could trigger the WordPress content filter during an Etch image-cache rebuild and interfere with LearnDash course output.
 
 = 2.11.0 =
 * Add a Focal Point control to the selected Image or Dynamic Image in the Etch builder.

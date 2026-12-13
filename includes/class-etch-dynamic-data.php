@@ -2,7 +2,7 @@
 namespace UplinkPress\MediaBridgeForEtch;
 
 final class Etch_Dynamic_Data {
-	private const GLOBAL_CACHE_PREFIX = 'uplink_mbe_etch_exif_v2_';
+	private const GLOBAL_CACHE_PREFIX = 'uplink_mbe_etch_exif_v3_';
 	private static array $cache = array();
 
 	public function __construct() {
@@ -60,7 +60,7 @@ final class Etch_Dynamic_Data {
 					'url'     => (string) wp_get_attachment_url( $attachment_id ),
 					'title'   => (string) get_post_field( 'post_title', $attachment_id, 'raw' ),
 					'alt'     => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ),
-					'caption' => get_the_excerpt( $attachment_id ),
+					'caption' => (string) wp_get_attachment_caption( $attachment_id ),
 					'exif'    => self::attachment_exif( $attachment_id ),
 				);
 			}
@@ -181,6 +181,8 @@ final class Etch_Dynamic_Data {
 		$longitude = self::gps_decimal( $gps['GPSLongitude'] ?? null, $gps['GPSLongitudeRef'] ?? '' );
 		$altitude_m = self::fraction_to_float( $gps['GPSAltitude'] ?? null );
 		$file_size = $file && is_file( $file ) ? (int) filesize( $file ) : 0;
+		// An empty excerpt can invoke the full content filter during caption lookup.
+		$caption = (string) wp_get_attachment_caption( $attachment_id );
 		$result = array(
 			'attachment_id'   => $attachment_id,
 			'file_format'     => $file ? strtoupper( pathinfo( $file, PATHINFO_EXTENSION ) ) : null,
@@ -201,7 +203,7 @@ final class Etch_Dynamic_Data {
 			'focal_mm'        => $focal,
 			'focal_display'   => $focal ? self::trim_decimal( $focal ) . ' mm' : null,
 			'alt_text'        => (string) get_post_meta( $attachment_id, '_wp_attachment_image_alt', true ) ?: null,
-			'caption'         => get_the_excerpt( $attachment_id ) ?: null,
+			'caption'         => '' !== $caption ? $caption : null,
 			'credit'          => self::text_value( $image_meta['credit'] ?? $ifd0['Artist'] ?? null ),
 			'copyright'       => self::text_value( $image_meta['copyright'] ?? $ifd0['Copyright'] ?? null ),
 			'gps'             => array(

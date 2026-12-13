@@ -1,5 +1,8 @@
 # Changelog
 
+## 2.11.1
+- Fix attachment caption lookups that could trigger the WordPress content filter during an Etch image-cache rebuild and interfere with LearnDash course output.
+
 ## 2.11.0
 - Add a Focal Point control to the selected Image or Dynamic Image in the Etch builder.
 - Preview the crop, choose or create a CSS class, and write object-position with Add to CSS. Save in Etch to keep the change.
